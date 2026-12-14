@@ -34,3 +34,7 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# Original screenshots and recordings for review
+/project-media/
+/.next-verify/

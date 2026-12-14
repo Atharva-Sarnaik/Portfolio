@@ -1,271 +1,233 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import { gsap } from "gsap";
-import { ScrollTrigger } from "gsap/ScrollTrigger";
+import Vortex from "./Vortex";
+import Image from "next/image";
+import { useEffect, useState, useRef, type PointerEvent } from "react";
 
-gsap.registerPlugin(ScrollTrigger);
+import {projects} from "./projectData";
 
-const PROJECTS = [
-  {
-    number: "01",
-    name: "KoeScroll",
-    year: "2025",
-    tech: "Gemini 2.5 Flash · Web & Android · Multimodal AI",
-    description: [
-      "Bridges visual storytelling and audio drama by using multimodal AI to perform manga PDFs natively with distinct character voices.",
-      "Features Real-time AI Dubbing (Hero/Villain/Narrator) and a custom Geometric Sorting Algorithm for intelligent script extraction.",
-      "Supports Cross-Platform Sync to pause on Web and resume on Mobile, complete with a Voice Lab and local offline imports."
-    ],
-    image: "/images/KoeScroll.jpeg",
-    githubUrl: "https://github.com/Atharva-Sarnaik/Koe-Scroll",
-  },
-  {
-    number: "02",
-    name: "Virtual Try-On",
-    year: "2025",
-    tech: "Computer Vision · AI Inference · Web App",
-    description: [
-      "Built an AI-powered virtual try-on application enabling users to preview clothing items using image-based inference.",
-      "Features real-time rendering and seamless frontend AI pipeline integration.",
-      "Integrated backend services for secure user authentication and image storage, delivering an end-to-end interactive fashion tech experience."
-    ],
-    image: "/images/Virtual Try On.webp",
-    githubUrl: "https://github.com/Atharva-Sarnaik/Virtual-Try-On-System",
-  },
-  {
-    number: "03",
-    name: "Sentiment Analysis",
-    year: "2024",
-    tech: "Transformer Models · Analytics · Automation",
-    description: [
-      "Engineered an AI-powered analyzer using Transformer Models for sentiment and topic classification.",
-      "Successfully classified and analyzed across over 500 pieces of complex feedback.",
-      "Automated the generation of instructor-wise reports and interactive dashboards, reducing manual data processing time by an estimated 80%."
-    ],
-    image: "/images/Sentiment Analysis.webp",
-    githubUrl: "https://github.com/Atharva-Sarnaik/Sentiment-Analysis/tree/main",
-  },
-];
+type Project = (typeof projects)[number];
+
+function tilt(event: PointerEvent<HTMLAnchorElement>) {
+  if (event.pointerType !== "mouse" || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const button = event.currentTarget;
+  const rect = button.getBoundingClientRect();
+  const x = (event.clientX - rect.left) / rect.width;
+  const y = (event.clientY - rect.top) / rect.height;
+  button.style.setProperty("--pitch", (0.5 - y) * 10 + "deg");
+  button.style.setProperty("--yaw", (x - 0.5) * 13 + "deg");
+  button.style.setProperty("--light", x * 100 + "% " + y * 100 + "%");
+}
+
+function Source({ project }: { project: Project }) {
+  return project.repo && (
+    <a className="source" href={"https://github.com/Atharva-Sarnaik/" + project.repo}
+      target="_blank" rel="noopener noreferrer" aria-label={"View " + project.name + " on GitHub"}>
+      GitHub &#8599;
+    </a>
+  );
+}
+
+function ProjectCard({ project, index }: { project: Project; index: number }) {
+  const {name, description, image, stack, slug} = project;
+  return (
+    <article className="case">
+      <a id={"project-"+index} className="case-open" href={"/projects/"+slug} onPointerMove={tilt}>
+        <span className="stage">
+          <span className="screen">
+            <Image src={image} alt="" fill sizes="(min-width:1024px) 39vw, 80vw" />
+          </span>
+          <span className="case-arrow">&#8599;</span>
+        </span>
+        <span className="case-title">{name}</span>
+        <span className="folio-label">{stack}</span>
+        <span className="case-copy">{description}</span>
+        <span className="read">View project <span>&#8594;</span></span>
+      </a>
+      <Source project={project} />
+    </article>
+  );
+}
+
+function Preview({project}:{project:Project}){
+  const ref=useRef<HTMLVideoElement>(null);
+  useEffect(()=>{
+    const video=ref.current;
+    if(!video)return;
+    const reduced=matchMedia("(prefers-reduced-motion: reduce)");
+    let visible=false;
+    function sync(){
+      if(!visible || document.hidden || reduced.matches)video!.pause();
+      else void video!.play().catch(()=>{});
+    }
+    const watch=new IntersectionObserver(([entry])=>{visible=entry.isIntersecting;sync()});
+    watch.observe(video);
+    reduced.addEventListener("change",sync);
+
+    document.addEventListener("visibilitychange",sync);
+    return ()=>{
+      watch.disconnect();
+      reduced.removeEventListener("change",sync);
+
+      document.removeEventListener("visibilitychange",sync);
+    };
+  },[]);
+  return project.video ? <video ref={ref} muted loop playsInline preload="metadata" poster={project.image} src={"/projects/"+project.slug+".mp4"}/> :
+    <Image src={project.image} alt={project.name} width={1440} height={810} sizes="75vw" unoptimized/>;
+}
+
+function PixelTitle({name}:{name:string}){
+  const ref=useRef<HTMLCanvasElement>(null);
+  useEffect(()=>{
+    const canvas=ref.current!,title=canvas.parentElement!;
+    const ctx=canvas.getContext("2d");
+    if(!ctx||matchMedia("(prefers-reduced-motion:reduce)").matches)return;
+    const font=getComputedStyle(title);
+    const temp=document.createElement("canvas");
+    const pen=temp.getContext("2d")!;
+    const width=canvas.width=Math.ceil(title.clientWidth*2);
+    const height=canvas.height=Math.ceil(title.clientHeight*2);
+    if(!width||!height)return;
+    const begin=performance.now();
+    let frame=0;
+    function render(now:number){
+      const t=Math.max(0,(now-begin)/620);
+      if(t>=1){
+        title.classList.remove("decoding");return;
+      }
+      const step=1+Math.round(14*(1-t)**2);
+      temp.width=Math.ceil(width/step);temp.height=Math.ceil(height/step);
+      pen.scale(2/step,2/step);
+      pen.font=font.fontWeight+" "+font.fontSize+" "+font.fontFamily;
+      pen.letterSpacing=font.letterSpacing;
+      pen.fillStyle="white";pen.textBaseline="middle";
+      pen.fillText(name,0,height/4,title.clientWidth);
+      ctx!.imageSmoothingEnabled=false;
+      ctx!.clearRect(0,0,width,height);ctx!.drawImage(temp,0,0,width,height);
+      title.classList.add("decoding");
+      frame=requestAnimationFrame(render);
+    }
+    frame=requestAnimationFrame(render);
+    return ()=>{cancelAnimationFrame(frame);title.classList.remove("decoding")};
+  },[name]);
+  return <h2 className="pixel-title">{name}<canvas aria-hidden="true" ref={ref}/></h2>;
+}
 
 export default function Projects() {
-  const [activeProject, setActiveProject] = useState(0);
-  const activeProjectRef = useRef(0);
-  const [displayProject, setDisplayProject] = useState(0);
-  const sectionRef = useRef<HTMLElement>(null);
-  const detailsRef = useRef<HTMLDivElement>(null);
+  const [all,setAll]=useState(false);
+  const [index,setIndex]=useState(-1);
+  const root=useRef<HTMLElement>(null);
+  const pin=useRef<HTMLDivElement>(null);
+  const progress=useRef(0);
+  const count=projects.length;
+  const active=projects[Math.max(index,0)];
 
-  const handleSetActive = (index: number) => {
-    setActiveProject(index);
-    activeProjectRef.current = index;
-  };
+  useEffect(()=>{
+    const section=root.current!,stage=pin.current!;
+    if(all)return;
+    let frame=0;
+    const still=matchMedia("(prefers-reduced-motion: reduce)");
+    const warp=stage.querySelector("feDisplacementMap")!;
+    const update=()=>{
+      frame=0;
+      const box=section.getBoundingClientRect();
+      const length=box.height-stage.clientHeight;
+      const t=Math.min(count,Math.max(0,-box.top/Math.max(1,length)*count));
+      progress.current=t;
+      const pos=Math.round(t);
+      setIndex(pos-1);
+      const calm=still.matches;
+      const distance=calm?0:(t-pos);
+      const phase=Math.min(1,Math.max(0,(Math.abs(distance)-.16)/.34));
+      const bend=phase*phase*(3-2*phase);
+      const enter=calm?Math.min(1,pos):Math.min(1,t*1.9);
+      const set=(key:string,v:string|number)=>stage.style.setProperty("--"+key,String(v));
+      set("wheel",1-enter*.84+enter*bend*.24);
+      set("wheel-angle",calm?"0deg":t*60+"deg");
+      set("dial",1-enter*.33);
+      set("enter",enter);
+      set("turn",(-Math.sign(distance)*bend*225)+"deg");
+      set("suction",calm?"0deg":(-t*125-Math.sign(distance)*bend*125)+"deg");
+      set("size",1-bend*.96);
+      set("visibility",1-bend**5);
+      set("smear",calm?0:bend);
+      const distortion=bend*(distance>0?230:80);
+      set("distortion",distortion?"url(#liquid)":"none");
+      warp.setAttribute("scale",String(distortion));
+    };
+    const request=()=>{if(!frame)frame=requestAnimationFrame(update)};
+    update();
+    window.addEventListener("scroll",request,{passive:true});
+    window.addEventListener("resize",request);
 
-  useEffect(() => {
-    const ctx = gsap.context(() => {
-      // Create ScrollTriggers for each project block
-      PROJECTS.forEach((_, i) => {
-        ScrollTrigger.create({
-          trigger: `.project-block-${i}`,
-          start: "top center",
-          end: "bottom center",
-          onEnter: () => handleSetActive(i),
-          onEnterBack: () => handleSetActive(i),
-        });
+    still.addEventListener("change",request);
+    return ()=>{
+      cancelAnimationFrame(frame);
+      window.removeEventListener("scroll",request);
+      window.removeEventListener("resize",request);
 
-        // Image reveal/scale animation as user scrolls
-        gsap.fromTo(
-          `.project-img-${i}`,
-          { scale: 1.05 },
-          {
-            scale: 1,
-            ease: "none",
-            scrollTrigger: {
-              trigger: `.project-block-${i}`,
-              start: "top bottom",
-              end: "bottom top",
-              scrub: true,
-            },
-          }
-        );
-      });
-    }, sectionRef);
+      still.removeEventListener("change",request);
+    };
+  },[all,count]);
 
-    return () => ctx.revert();
-  }, []);
-
-  // Handle content transition animation
-  useEffect(() => {
-    if (activeProject === displayProject) return;
-
-    const tl = gsap.timeline();
-
-    tl.to(detailsRef.current, {
-      opacity: 0,
-      y: -10,
-      duration: 0.2,
-      ease: "power2.in",
-      onComplete: () => setDisplayProject(activeProject)
+  function jump(position:number){
+    const section=root.current!;
+    const top=scrollY+section.getBoundingClientRect().top;
+    scrollTo({top:top+position*(section.offsetHeight-pin.current!.clientHeight)/count});
+  }
+  function switchMode(){
+    const top=scrollY+root.current!.getBoundingClientRect().top;
+    const saved=Math.round(progress.current);
+    setAll(!all);
+    requestAnimationFrame(()=>{
+      if(all)scrollTo({top:top+saved*(root.current!.offsetHeight-pin.current!.clientHeight)/count,behavior:"instant"});
+      else scrollTo({top,behavior:"instant"});
+      root.current?.querySelector<HTMLElement>(".switch")?.focus({preventScroll:true});
     });
-
-    tl.fromTo(detailsRef.current,
-      { opacity: 0, y: 10 },
-      { opacity: 1, y: 0, duration: 0.3, delay: 0.15, ease: "power2.out" }
-    );
-  }, [activeProject, displayProject]);
-
-  // Single coordinate tracking effect
-  useEffect(() => {
-    const urls = [
-      'https://github.com/Atharva-Sarnaik/Koe-Scroll',
-      'https://github.com/Atharva-Sarnaik/Virtual-Try-On-System',
-      'https://github.com/Atharva-Sarnaik/Sentiment-Analysis/tree/main',
-      'https://github.com/Atharva-Sarnaik/ai-manga-dubbing',
-    ];
-
-    const move = (e: MouseEvent) => {
-      const el = document.getElementById('gh-cursor');
-      if (!el) return;
-
-      const section = document.getElementById('projects-section');
-      if (!section) return;
-
-      const r = section.getBoundingClientRect();
-
-      const inRightColumn = e.clientX > window.innerWidth * 0.52;
-      const inSectionVertically = e.clientY > r.top && e.clientY < r.bottom;
-      const over = inRightColumn && inSectionVertically;
-
-      if (over) {
-        el.style.transform = `translate(${e.clientX - 44}px, ${e.clientY - 44}px)`;
-        document.documentElement.classList.add('projects-cursor-active');
-        document.dispatchEvent(new Event('projects-cursor-enter'));
-      } else {
-        el.style.transform = 'translate(-999px, -999px)';
-        document.documentElement.classList.remove('projects-cursor-active');
-        document.dispatchEvent(new Event('projects-cursor-leave'));
-      }
-    };
-
-    const click = (e: MouseEvent) => {
-      const section = document.getElementById('projects-section');
-      if (!section) return;
-
-      const r = section.getBoundingClientRect();
-      const inRightColumn = e.clientX > window.innerWidth * 0.52;
-      const inSectionVertically = e.clientY > r.top && e.clientY < r.bottom;
-
-      if (inRightColumn && inSectionVertically) {
-        window.open(urls[activeProjectRef.current], '_blank');
-      }
-    };
-
-    document.addEventListener('mousemove', move, { passive: true });
-    document.addEventListener('click', click);
-
-    return () => {
-      document.removeEventListener('mousemove', move);
-      document.removeEventListener('click', click);
-      document.documentElement.classList.remove('projects-cursor-active');
-      const el = document.getElementById('gh-cursor');
-      if (el) el.style.transform = 'translate(-999px, -999px)';
-      document.dispatchEvent(new Event('projects-cursor-leave'));
-    };
-  }, []);
-  return (
-    <section
-      ref={sectionRef}
-      id="projects-section"
-      className="relative w-full bg-[#f5f3ee]"
-    >
-      <div className="flex flex-col md:flex-row w-full">
-
-        {/* TOP/LEFT PANEL - Sticky on Mobile & Desktop */}
-        <div className="w-full h-[45vh] md:w-[52%] md:h-screen sticky top-0 border-b md:border-b-0 md:border-r border-[#d4d0c8] bg-[#f5f3ee] z-30">
-          <div className="h-full flex flex-col p-6 lg:p-16 relative">
-            {/* Heading Area */}
-            <div>
-              <div className="flex flex-col gap-4 mb-4">
-                <span className="text-[#9ca3af] text-[11px] font-bold tracking-[0.15em] uppercase">
-                  ( → ) PROJECTS
-                </span>
-                <h2 className="text-[clamp(44px,7vw,110px)] font-[900] uppercase text-[#1a1a1a] leading-[0.9] tracking-[-2px] md:tracking-[-3px]">
-                  Selected <br /> Works
-                </h2>
-              </div>
-            </div>
-
-            {/* Element 1: Active Project Details (Desktop & Mobile) */}
-            <div
-              ref={detailsRef}
-              className="absolute bottom-6 left-6 right-6 lg:bottom-16 lg:left-16 lg:w-[380px] lg:right-auto"
-            >
-              <div className="flex justify-between items-baseline mb-3 md:mb-6">
-                <h3 className="text-[14px] md:text-[15px] font-bold uppercase text-[#1a1a1a] tracking-[0.05em]">
-                  {PROJECTS[displayProject].number} {PROJECTS[displayProject].name}
-                </h3>
-                <span className="text-[12px] md:text-[14px] text-[#9ca3af] font-normal">
-                  {PROJECTS[displayProject].year}
-                </span>
-              </div>
-              <div className="flex flex-col gap-1.5 md:gap-2">
-                {PROJECTS[displayProject].description.map((line, idx) => (
-                  <p key={idx} className="text-[#4b5563] text-[12px] md:text-[13px] leading-[1.6] md:leading-[1.7]">
-                    {line}
-                  </p>
-                ))}
-              </div>
-            </div>
-
-            {/* Element 2: Project Navigation (Desktop) */}
-            <div className="hidden md:flex absolute lg:bottom-16 lg:right-16 flex-col gap-1 items-end">
-              {PROJECTS.map((project, i) => (
-                <span
-                  key={project.number}
-                  className={`text-[12px] uppercase tracking-wider transition-colors duration-300 ${activeProject === i ? "text-[#1a1a1a] font-bold" : "text-[#c0bdb7]"
-                    }`}
-                >
-                  {project.name}
-                </span>
-              ))}
-            </div>
-          </div>
-        </div>
-
-        {/* RIGHT PANEL - Scrollable Blocks */}
-        <div
-          className="projects-right-panel w-full md:w-[48%]"
-          style={{ cursor: 'none' }}
-        >
-          {PROJECTS.map((project, i) => (
-            <a
-              key={project.number}
-              href={project.githubUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className={`project-block-${i} block relative w-full h-[55vh] md:h-screen overflow-hidden group border-b border-[#d4d0c8] md:border-b-0`}
-            >
-              {/* Image with Parallax Scale */}
-              <div className="relative w-full h-full overflow-hidden">
-                <img
-                  src={project.image}
-                  alt={project.name}
-                  className={`project-img-${i} w-full h-full object-cover will-change-transform`}
-                />
-
-                {/* Visual Overlay */}
-                <div className="absolute inset-0 bg-black/35 transition-opacity duration-500 group-hover:opacity-40 z-10" />
-
-                {/* Project Title (Overlaid) */}
-                <div className="absolute bottom-6 right-6 md:bottom-12 md:right-12 z-20 text-right text-white max-w-[280px] md:max-w-[400px]">
-                  <h4 className="text-[clamp(22px,5vw,72px)] font-bold italic leading-tight font-playfair tracking-tight">
-                    {project.name}
-                  </h4>
-                </div>
-              </div>
-            </a>
-          ))}
+  }
+  function open(){
+    if(index<0)jump(1);
+    else window.location.assign("/projects/"+active.slug);
+  }
+  return <section ref={root} id="projects-section" className={all?"work listing":"work portal"} aria-label="Selected projects">
+    {!all&&<div ref={pin} className="portal-pin">
+      <svg width="0" height="0" aria-hidden="true"><defs>
+        <filter id="liquid" x="-35%" y="-35%" width="170%" height="170%">
+          <feTurbulence type="fractalNoise" baseFrequency=".009 .013" numOctaves="3" seed="12" result="noise"/>
+          <feDisplacementMap in="SourceGraphic" in2="noise" scale="0" xChannelSelector="R" yChannelSelector="G"/>
+        </filter>
+      </defs></svg>
+      <div className="spectrum" style={{backgroundImage:"url("+active.image+")"}}/>
+      <Vortex position={progress}/>
+      <div className="wheel" aria-hidden="true">{projects.map((item,i)=>
+        <div key={item.name} className="slice" style={{transform:"rotate("+i*360/count+"deg)"}}>
+          <div style={{backgroundImage:"url("+item.image+")"}}/>
+        </div>)}</div>
+      <svg className="spiral" viewBox="-500 -500 1000 1000" aria-hidden="true">
+        {Array.from({length:12},(_,i)=><path key={i} transform={"rotate("+i*30+")"} d="M 0 0 C 94 38 205 -52 205 -146 S 182 -386 410 -512 Q 142 -412 188 -143 C 216 -27 69 34 0 0" />)}
+      </svg>
+      <div className="tunnel" aria-hidden="true"/>
+      <div className="hub" aria-hidden="true"/>
+      <div className="portal-top"><span>Work &nbsp; / &nbsp; Projects</span><span>0{Math.max(1,index+1)} &mdash; 0{count}</span></div>
+      <button className="focus-project" aria-label={index<0?"Enter selected work":"Open "+active.name} onClick={open}>
+        {index<0?<span className="invitation">Selected work<small>6 projects · Scroll to enter</small></span>:
+          <span className="artifact"><Preview key={active.slug} project={active}/></span>}
+      </button>
+      <div className="portal-bottom">
+        <div className="caption" aria-live="polite">{index>=0&&<><PixelTitle key={active.name} name={active.name}/><span>{active.stack}</span></>}</div>
+        <div className="portal-actions">
+          <button onClick={open}>{index<0?"Enter gallery":"View project"} &#8599;</button>
+          <button className="switch" onClick={switchMode}>Show all projects ({count})</button>
         </div>
       </div>
-    </section>
-  );
+      <div className="portal-steps">
+        <button aria-label="Previous project" onClick={()=>jump(index<=0?count:index)}>&#8592;</button>
+        <button aria-label="Next project" onClick={()=>jump(index===count-1?1:index+2)}>&#8594;</button>
+      </div>
+    </div>}
+    {all&&<div className="work-head"><h2>Selected work</h2><button className="switch" onClick={switchMode}>View gallery</button></div>}
+    {all&&<div className="collection">
+      {projects.map((project,i)=><ProjectCard key={project.name} project={project} index={i}/>)}
+    </div>}
+  </section>;
 }

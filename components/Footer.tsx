@@ -1,24 +1,24 @@
+import { Github, Mail } from "lucide-react";
+
+export const trailheadUrl = "https://www.salesforce.com/trailblazer/atharva-sarnaik";
 
 export default function Footer() {
   return (
-    <footer className="relative py-12 px-6 md:px-12 bg-[#1a1a1a] border-t border-white/5">
-      {/* Animated gradient background */}
-      <div className="absolute inset-0 pointer-events-none overflow-hidden">
-        <div className="absolute -bottom-20 left-0 right-0 h-40 bg-gradient-to-t from-electric-blue/3 to-transparent" />
+    <footer className="signoff">
+      <div>
+        &copy; {new Date().getFullYear()} Atharva Sarnaik &middot;{" "}
+        <a href="#hero" aria-label="Portfolio home, back to top">portfolio-atharvas.vercel.app</a>
       </div>
-
-      <div className="max-w-[1400px] mx-auto relative z-10">
-        <div className="flex flex-col items-center justify-center">
-          <div className="text-center">
-            <p className="text-[#f5f3ee] font-bold text-lg tracking-tight">
-              Atharva Sarnaik
-            </p>
-            <p className="text-gray-400 text-sm mt-1">
-              © 2026 — All rights reserved
-            </p>
-          </div>
-        </div>
-      </div>
+      <nav aria-label="Footer">
+        <a href="https://www.linkedin.com/in/atharva-sarnaik-b9a2b627b/">LinkedIn</a>
+        <a href={trailheadUrl}>Trailhead</a>
+        <a href="https://github.com/Atharva-Sarnaik" aria-label="GitHub">
+          <Github size={20} aria-hidden="true" />
+        </a>
+        <a href="mailto:sarnaikatharva13@gmail.com" aria-label="Email Atharva">
+          <Mail size={18} aria-hidden="true" />
+        </a>
+      </nav>
     </footer>
   );
 }
